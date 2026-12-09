@@ -1,0 +1,8 @@
+# Local development secrets for `wrangler dev` (copy to .dev.vars — NEVER commit .dev.vars)
+GEMINI_API_KEYS=your_gemini_key_1,your_gemini_key_2
+CLERK_SECRET_KEY=sk_test_or_live_...
+MEDIA_SIGNING_SECRET=replace_with_at_least_32_random_characters_hex
+COOKIE_SECRET=replace_with_at_least_32_random_characters_hex
+ADMIN_USERNAME=zizoboos
+ADMIN_PASSWORD=replace_with_strong_admin_password
+APP_ENV=development
