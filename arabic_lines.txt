@@ -1,0 +1,131 @@
+10: <meta name="description" content="VOX Darja Studio - المنصة الذكية لتوليد الهويات والنصوص الصوتية الترويجية والإعلانية بالذكاء الاصطناعي" />
+12: <meta property="og:description" content="توليد الهويات والنصوص الصوتية الترويجية والإعلانية بالذكاء الاصطناعي بمختلف اللهجات العربية" />
+86: { text: "النجاح ليس مفتاح السعادة، بل السعادة هي مفتاح النجاح. إذا كنت تحب ما تفعله، فستكون ناجحاً.", author: "د. ألبرت شوايتزر" },
+87: { text: "التجارة فرصة وعزيمة، والتاجر الذكي هو من يصنع الفرص بدلاً من انتظارها.", author: "حكمة تجارية قديمة" },
+88: { text: "الوقت هو رأس مالك الحقيقي، فاستثمره بالابتكار وصنع الفارق دائماً.", author: "ستيف جوبز" },
+89: { text: "العلم بلا عمل كالشجر بلا ثمر، والعمل بلا إخلاص هباء منثور.", author: "د. مصطفى محمود" },
+90: { text: "أكبر عائق يمنعك من تحقيق أحلامك هو الخوف من الفشل. تحرّك وابدأ الآن.", author: "د. إبراهيم الفقي" },
+91: { text: "التميز لا يكون أبداً وليد الصدفة، بل هو نتيجة جهد مستمر ورؤية واضحة.", author: "حكم وتجارب ناجحة" }
+383: const [selectedLanguage, setSelectedLanguage] = useState("العربية");
+384: const [selectedDialect, setSelectedDialect] = useState("الجزائرية");
+460: if (selectedLanguage !== "العربية") {
+461: setSelectedDialect("طبيعي");
+463: setSelectedDialect("الجزائرية");
+553: setAuthError("جاري تهيئة نظام الأمان، يرجى الانتظار للحظات والمحاولة مرة أخرى.");
+590: setAuthError("طلب Clerk طريقة تحقق غير مدعومة حالياً (مثل الهاتف). يرجى إيقافها في إعدادات كلارك.");
+593: setAuthError("تحقق إضافي غير متوقع. يرجى إيقاف التحقق في إعدادات كلارك.");
+600: || 'بيانات الدخول غير صحيحة';
+610: setAuthError("جاري تهيئة نظام الأمان، يرجى الانتظار للحظات والمحاولة مرة أخرى.");
+649: setAuthError("لم تكتمل عملية التحقق بنجاح. يرجى مراجعة الكود.");
+676: setAuthError("لم تكتمل عملية التحقق بنجاح. يرجى مراجعة الكود.");
+688: setAuthError("جاري تهيئة نظام الأمان، يرجى الانتظار للحظات والمحاولة مرة أخرى.");
+701: setAuthError("طريقة إعادة تعيين كلمة المرور غير متاحة لهذا الحساب.");
+722: setAuthError("يرجى إدخال رمز التحقق المكون من 6 أرقام.");
+735: setAuthError("كلمتا المرور غير متطابقتين.");
+754: alert("تم إعادة تعيين كلمة المرور بنجاح وتسجيل دخولك!");
+756: setAuthError("فشلت عملية إعادة تعيين كلمة المرور. يرجى المحاولة مرة أخرى.");
+913: throw new Error("لقد نفذ رصيد باقة الـ PTS المتاحة لك لتوليد النصوص.");
+1007: if (response.status === 499) throw new Error("تم إلغاء الطلب من قبلك بنجاح.");
+1135: <h3 className="text-lg font-black text-brandYellow text-center">تسجيل الدخول للمنصة</h3>
+1137: <label className="text-xs text-gray-400 block mb-1">البريد الإلكتروني أو اسم المستخدم</label>
+1149: <label className="text-xs text-gray-400 block mb-1">كلمة المرور</label>
+1169: نسيت كلمة المرور؟
+1179: <span>تسجيل الدخول</span>
+1182: ليس لديك حساب؟{' '}
+1183: <button type="button" onClick={() => { setAuthError(null); setAuthMode('signup'); }} className="text-brandYellow font-bold underline">إنشاء حساب جديد</button>
+1189: <h3 className="text-lg font-black text-brandYellow text-center">إنشاء حساب جديد</h3>
+1191: <label className="text-xs text-gray-400 block mb-1">اسم المستخدم</label>
+1203: <label className="text-xs text-gray-400 block mb-1">البريد الإلكتروني</label>
+1215: <label className="text-xs text-gray-400 block mb-1">كلمة المرور</label>
+1232: <span>تسجيل حساب جديد</span>
+1235: لديك حساب بالفعل؟{' '}
+1236: <button type="button" onClick={() => { setAuthError(null); setAuthMode('signin'); }} className="text-brandYellow font-bold underline">تسجيل الدخول</button>
+1242: <h3 className="text-lg font-black text-brandYellow text-center">تأكيد الحساب</h3>
+1244: تم إرسال كود التحقق OTP المكون من 6 أرقام إلى بريدك الإلكتروني. يرجى إدخاله للمتابعة.
+1247: <label className="text-xs text-gray-400 block mb-1">رمز التحقق (OTP)</label>
+1265: <span>تأكيد الحساب والتشغيل</span>
+1271: <h3 className="text-lg font-black text-brandYellow text-center">تأكيد الدخول</h3>
+1273: طلب Clerk رمز تحقق إضافي لتسجيل الدخول. تم إرسال كود التحقق OTP المكون من 6 أرقام إلى بريدك الإلكتروني. يرجى إدخاله للمتابعة.
+1276: <label className="text-xs text-gray-400 block mb-1">رمز التحقق (OTP)</label>
+1294: <span>تأكيد الدخول والتشغيل</span>
+1297: إلغاء والعودة للخلف
+1303: <h3 className="text-lg font-black text-brandYellow text-center">إعادة تعيين كلمة المرور</h3>
+1305: أدخل اسم المستخدم أو البريد الإلكتروني الخاص بحسابك لإرسال رمز التحقق OTP.
+1308: <label className="text-xs text-gray-400 block mb-1">البريد الإلكتروني أو اسم المستخدم</label>
+1325: <span>إرسال كود التحقق</span>
+1328: إلغاء والعودة لتسجيل الدخول
+1335: <h3 className="text-lg font-black text-brandYellow text-center">رمز التحقق</h3>
+1337: تم إرسال كود التحقق OTP إلى بريدك الإلكتروني. يرجى إدخاله للمتابعة وتعيين كلمة المرور الجديدة.
+1340: <label className="text-xs text-gray-400 block mb-1">رمز التحقق (OTP)</label>
+1356: <span>التحقق والمتابعة</span>
+1359: إلغاء والعودة للخلف
+1366: <h3 className="text-lg font-black text-brandYellow text-center">كلمة المرور الجديدة</h3>
+1368: يرجى كتابة كلمة المرور الجديدة وتأكيدها لحفظ التغييرات.
+1371: <label className="text-xs text-gray-400 block mb-1">كلمة المرور الجديدة</label>
+1383: <label className="text-xs text-gray-400 block mb-1">تأكيد كلمة المرور الجديدة</label>
+1400: <span>تحديث كلمة المرور والدخول</span>
+1403: إلغاء والعودة للخلف
+1410: <h3 className="text-lg font-black text-brandYellow">التحقق من الجهاز الجديد</h3>
+1412: كإجراء أمني، تم إرسال <strong>رابط تأكيد الدخول</strong> إلى بريدك الإلكتروني.
+1413: يرجى مراجعة بريدك والضغط على الرابط لتسجيل الدخول مباشرة.
+1417: <p className="text-sm font-bold">نحن في انتظار تأكيدك...</p>
+1420: إلغاء والعودة للخلف
+1434: <span className="text-xs font-bold text-white">نجاح هندسة الصوت</span>
+1435: <span className="text-[11px] text-gray-300">تم توليد ملفك الصوتي بنجاح! جاهز للاستماع الآن.</span>
+1446: <h3 className="text-lg font-black text-white mb-2">تنبيه بخصوص طول النص</h3>
+1448: لقد تجاوز النص المدخل الحد الأقصى المسموح به للإعلانات الترويجية (770 حرفًا). يرجى مراجعة النص وتقليصه لضمان الحصول على أعلى جودة صوتية ممكنة والتوافق مع معايير المنصة.
+1454: حسنًا، سأقوم بالتعديل
+1466: <h3 className="text-lg font-black text-brandYellow mb-2">مرحباً بك في VOX Darja Studio!</h3>
+1468: المنصة الأولى والذكية لتوليد الهويات والنصوص الصوتية الترويجية والإعلانية بالذكاء الاصطناعي وبمختلف اللهجات العربية والعالمية بدقة واحترافية فائقة لتعزيز تجارتك ومشاريعك.
+1474: ابدأ الاستكشاف والتجربة الآن
+1486: <h3 className="text-base font-black text-white mb-1">أهلاً بعودتك مجدداً إلينا!</h3>
+1487: <p className="text-[10px] text-brandGold font-bold uppercase tracking-wider mb-4">حكمة وتحفيز لنجاح أعمالك اليوم</p>
+1499: الدخول لوجهة الاستوديو
+1526: <span className="text-xs font-bold text-gray-800 dark:text-gray-200 truncate">{user.username || user.firstName || "مستخدم"}</span>
+1551: <option value="ar" className="bg-[#111111]">العربية (AR)</option>
+1570: <span className="text-xs font-bold text-amber-500 mb-1">تعليمات هامة للحصول على أعلى جودة صوتية</span>
+1572: تنبيه: محرك الذكاء الاصطناعي يقرأ كل ما يتم وضعه في الخانة بدقة؛ لذلك يرجى مراجعة النص الكامل وتدقيقه جيداً قبل الضغط على زر التوليد لضمان الحصول على أعلى جودة ممكنة للصوت.
+1619: onClick={() => { if (selectedLanguage === "العربية") { setDialectMenuOpen(!dialectMenuOpen); setLangMenuOpen(false); setVoiceDropdownOpen(false); } }}
+1620: disabled={selectedLanguage !== "العربية"}
+1621: className={`w-full p-3.5 border rounded-xl flex items-center justify-between text-xs font-bold transition-all shadow-sm ${selectedLanguage === "العربية" ? 'bg-gray-50 dark:bg-panelDark border-gray-200 dark:border-borderDark text-gray-800 dark:text-gray-200 hover:border-brandGold' : 'bg-neutral-100 dark:bg-neutral-900/50 border-neutral-200 dark:border-neutral-800 text-gray-400 cursor-not-allowed'}`}
+1625: <span>{selectedLanguage === "العربية" ? (selectedDialect || t.selectDialectOpt) : "طبيعي (Standard Accent)"}</span>
+1627: {selectedLanguage === "العربية" && <i className={`fas fa-chevron-${dialectMenuOpen ? 'up' : 'down'} text-brandGold text-[10px]`}></i>}
+1629: {dialectMenuOpen && selectedLanguage === "العربية" && (
+1663: <span className="text-xs text-gray-400 font-medium">الحد الاقصى للحجم الصور 2 mb</span>
+1670: عند الضغط على زر التوليد يتم خصم 1 من رصيدك الحالي للبلوك (PTS)
+1705: <span>توجه إلى الواتساب لتفعيل الحساب</span>
+1717: <div className="text-[11px] font-bold text-brandYellow mb-1">الخيار {idx + 1}</div>
+1744: <span>لقد تجاوزت الحد الأقصى المسموح به (770 حرفًا)! يرجى تقليص النص لإتاحة خيار هندسة الصوت.</span>
+1771: 👨 قسم الرجال (Men)
+1782: 👩 قسم النساء (Women)
+1799: عند الضغط على زر التوليد يتم خصم 1 من رصيدك الحالي للبلوك (TTS)
+1809: ⏱️ جاري المعالجة: {timerSeconds} {t.seconds}
+1814: {forceSuccessText ? "تم استقبال الملف بنجاح" : LOADING_PHRASES[currentPhraseIndex]}
+1846: <span>النص طويل للغاية!</span>
+1864: <span className="text-xs font-bold text-gray-400">الملف الصوتي جاهز للاستماع الآن</span>
+1915: <span>تحميل الملف</span>
+1922: <i className="fas fa-file-audio text-brandYellow"></i> صيغة WAV
+1924: <span className="text-[10px] text-brandGold mt-1 group-hover:text-brandYellow">(ينصح به - Recommended)</span>
+1928: <i className="fas fa-file-audio text-blue-400"></i> صيغة MP3
+1930: <span className="text-[10px] text-gray-500 mt-1 group-hover:text-gray-400">تحميل مباشر وسريع</span>
+1955: <span className="text-[10px] text-gray-500">الشخصية: {item.voice_name} | {item.created_at}</span>
+1987: تواصل معنا
+1992: <h2 className="text-2xl font-bold text-center text-white mb-6">الأسئلة الشائعة</h2>
+1998: <span className="text-[13px] md:text-sm">هل Vox Darja Studio مجرد موقع لتحويل النص إلى صوت؟</span>
+2006: لا. Vox Darja Studio هو منصة متكاملة صُممت خصيصًا للتاجر الإلكتروني وصانع المحتوى. فهي لا تكتفي بتحويل النص إلى صوت، بل تساعدك أيضًا على كتابة النص التسويقي من صورة المنتج بالذكاء الاصطناعي (PTS)، ثم تحويله مباشرة إلى تعليق صوتي احترافي (TTS) داخل نفس المنصة، لتختصر عليك الوقت، وتقلل التكاليف، وتساعدك على إطلاق المزيد من الإعلانات واختبار المزيد من المنتجات من مكان واحد.
+2015: <span className="text-[13px] md:text-sm">هل سأسترجع قيمة اشتراكي من أول منتج ناجح؟</span>
+2023: في التجارة الإلكترونية، قد يكون نجاح منتج واحد كافيًا لتغطية تكلفة الأدوات التي استخدمتها. لذلك صُممت Vox Darja Studio لتمنحك حرية اختبار عدد كبير من المنتجات والإعلانات بتكلفة منخفضة، مما يزيد من فرص وصولك إلى المنتج الرابح دون استنزاف ميزانيتك.
+2032: <span className="text-[13px] md:text-sm">ماذا سأوفر إذا استخدمت Vox Darja Studio بدل الطريقة التقليدية؟</span>
+2040: لو كنت تعتمد على الطريقة التقليدية، فقد تدفع ما بين 1000 إلى 3000 دج للحصول على تعليق صوتي واحد فقط، وقد لا ينجح المنتج من أول تجربة. أما مع Vox Darja Studio، فبنفس الميزانية تقريبًا تحصل على مئات التعليقات الصوتية، مما يمنحك حرية اختبار عدد كبير من المنتجات والإعلانات حتى تصل إلى المنتج الرابح دون استنزاف ميزانيتك.
+2049: <span className="text-[13px] md:text-sm">هل سأوفر الوقت باستخدام Vox Darja Studio؟</span>
+2057: بالتأكيد. بدلًا من التواصل مع كاتب محتوى ثم معلق صوتي وانتظار تنفيذ التعديلات، يمكنك إنشاء النص التسويقي وتحويله إلى تعليق صوتي احترافي خلال دقائق من داخل المنصة، لتبدأ حملتك الإعلانية بسرعة أكبر.
+2066: <span className="text-[13px] md:text-sm">ما هي طرق الدفع المتوفرة؟ وكيف يتم تفعيل الاشتراك؟</span>
+2074: نوفر عدة وسائل دفع لتناسب جميع العملاء داخل الجزائر، وتشمل:<br/>
+2076: <span className="text-white">📱 BaridiMob (بريدي موب)</span><br/>
+2078: ولمنحك تجربة مريحة وسريعة، يقوم فريقنا بتفعيل اشتراكك أولًا حتى تتمكن من البدء في استخدام Vox Darja Studio دون انتظار، ثم تقوم بإتمام عملية الدفع.
+2087: <span className="text-[13px] md:text-sm">ماذا سأخسر إذا واصلت العمل بالطريقة التقليدية؟</span>
+2095: الاعتماد على الطرق التقليدية يعني دفع تكلفة جديدة مع كل تعليق صوتي، وانتظار وقت أطول لتنفيذ التعديلات، وتقليل عدد المنتجات التي يمكنك اختبارها بسبب الميزانية. أما مع Vox Darja Studio، فأنت تمتلك حرية التجربة والتعديل والتوليد في أي وقت، مما يمنحك سرعة أكبر، وتكلفة أقل، وفرصًا أعلى للوصول إلى المنتج الرابح.
+2104: <span className="text-[13px] md:text-sm">ماذا لو واجهت مشكلة أو احتجت إلى المساعدة؟</span>
+2112: لن تكون وحدك. يوفر فريق Vox Darja Studio دعمًا فنيًا 24 ساعة على 24، طوال أيام الأسبوع، لمساعدتك في حل أي مشكلة أو الإجابة عن أي استفسار يتعلق بالمنصة.<br/>
+2113: يمكنك التواصل معنا مباشرة عبر WhatsApp، وسنعمل على الرد في أسرع وقت ممكن لضمان استمرار عملك دون انقطاع.
+2120: جميع الحقوق محفوظة © 2026 VOX Darja Studio

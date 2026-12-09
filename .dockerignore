@@ -1,0 +1,66 @@
+# ============================================================================
+#  .dockerignore — VOX Darja Studio
+#  Reduces Docker build context size + prevents secrets in image layers.
+# ============================================================================
+
+# ── Dependencies (installed fresh inside container) ──
+node_modules/
+
+# ── Build output (compiled fresh inside container) ──
+dist/
+
+# ── Environment & secrets ──
+.env
+.env.*
+!.env.example
+credentials.json
+**/credentials.json
+credentials.json.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+ssl/
+
+# User content, local databases and operational state
+voice_customer/
+data/
+uploads/
+security/
+scratch/
+venv/
+
+# ── Git ──
+.git/
+.gitignore
+
+# ── Docker meta files ──
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# ── npm cache & logs ──
+.npm/
+*.log
+
+# ── Runtime data ──
+# ── IDE & OS files ──
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Python legacy (from migration, no longer needed) ──
+requirements.txt
+*.py
+__pycache__/
+*.pyc
+
+# ── Test & coverage ──
+coverage/
+*.test.ts
+*.spec.ts
+public/**/*.bak
+public/index.html.bak
