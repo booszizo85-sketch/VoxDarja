@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Darja Voic — لوحة التحكم الإدارية</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        brandGold: '#D4AF37',
+                        brandYellow: '#FACC15',
+                        bgDark: '#09090b',
+                        panelDark: '#121216',
+                        cardDark: '#18181d',
+                        borderDark: '#27272f',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #09090b; color: #f4f4f5; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #121216; }
+        ::-webkit-scrollbar-thumb { background: #2e2e38; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #D4AF37; }
+    </style>
+</head>
+<body class="min-h-screen antialiased">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        function formatCountdown(ms) {
+            if (ms === null || ms === undefined) return null;
+            const clamped = Math.max(0, ms);
+            const totalSeconds = Math.floor(clamped / 1000);
+            const months = Math.floor(totalSeconds / (30 * 24 * 3600));
+            const remAfterMonths = totalSeconds % (30 * 24 * 3600);
+            const days = Math.floor(remAfterMonths / (24 * 3600));
+            const remAfterDays = remAfterMonths % (24 * 3600);
+            const hours = Math.floor(remAfterDays / 3600);
+            const remAfterHours = remAfterDays % 3600;
+            const minutes = Math.floor(remAfterHours / 60);
+            const seconds = remAfterHours % 60;
+            return { months, days, hours, minutes, seconds };
+        }
+
+        function formatDuration(sec) {
+            const s = Math.max(0, Math.round(sec || 0));
+            const mins = Math.floor(s / 60);
+            const rem = s % 60;
+            return `${mins} د ${rem} ث`;
+        }
+
+        function formatDateTime(iso) {
+            if (!iso) return '—';
+            try {
+                return new Date(iso).toLocaleString('ar-DZ', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit'
+                });
+            } catch {
+                return iso;
+            }
+        }
+
+        function LiveCountdown({ expiresAt, paused, pausedRemainingMs, terminated, compact = false }) {
+            const [now, setNow] = useState(Date.now());
+
+            useEffect(() => {
+                if (paused || terminated || !expiresAt) return;
+                const timer = setInterval(() => setNow(Date.now()), 1000);
+                return () => clearInterval(timer);
+            }, [expiresAt, paused, terminated]);
+
+            if (terminated) {
+                return <span className="text-red-400 text-xs font-bold">منتهي (تم الإنهاء)</span>;
+            }
+            if (!expiresAt && !paused) {
+                return <span className="text-zinc-500 text-xs">غير محدد</span>;
+            }
+
+            const remainingMs = paused
+                ? (pausedRemainingMs || 0)
+                : Math.max(0, Date.parse(expiresAt) - now);
+
+            const parts = formatCountdown(remainingMs);
+            if (!parts) return null;
+
+            if (remainingMs <= 0 && !paused) {
+                return <span className="text-red-400 text-xs font-bold">00:00:00 (منتهي)</span>;
+            }
+
+            if (compact) {
+                return (
+                    <span className={`font-mono text-xs font-bold ${paused ? 'text-amber-400' : 'text-emerald-400'}`} dir="ltr">
+                        {parts.months}M {parts.days}d {String(parts.hours).padStart(2,'0')}:{String(parts.minutes).padStart(2,'0')}:{String(parts.seconds).padStart(2,'0')}
+                        {paused ? ' ⏸' : ''}
+                    </span>
+                );
+            }
+
+            return (
+                <div className="grid grid-cols-5 gap-2 text-center" dir="ltr">
+                    {[
+                        { label: 'أشهر', val: parts.months },
+                        { label: 'أيام', val: parts.days },
+                        { label: 'ساعات', val: parts.hours },
+                        { label: 'دقائق', val: parts.minutes },
+                        { label: 'ثواني', val: parts.seconds },
+                    ].map((box, idx) => (
+                        <div key={idx} className="bg-bgDark border border-borderDark rounded-xl py-2.5 px-1">
+                            <div className={`text-xl font-black font-mono ${paused ? 'text-amber-400' : 'text-brandYellow'}`}>
+                                {String(box.val).padStart(2, '0')}
+                            </div>
+                            <div className="text-[11px] text-zinc-400 mt-0.5">{box.label}</div>
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+
+        function StatusBadge({ status }) {
+            const map = {
+                active: { label: 'نشط', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
+                banned: { label: 'محظور', cls: 'bg-red-500/15 text-red-400 border-red-500/30' },
+                fraud: { label: 'حساب مكرر', cls: 'bg-rose-500/15 text-rose-400 border-rose-500/30' },
+                expired: { label: 'منتهي الصلاحية', cls: 'bg-orange-500/15 text-orange-400 border-orange-500/30' },
+                paused: { label: 'متوقف مؤقتاً', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
+            };
+            const item = map[status] || map.active;
+            return (
+                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${item.cls}`}>
+                    {item.label}
+                </span>
+            );
+        }
+
+        function LoginScreen({ onSuccess }) {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [showPass, setShowPass] = useState(false);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setLoading(true);
+                try {
+                    const res = await fetch('/api/admin/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        setError(data.detail || 'فشل تسجيل الدخول');
+                    } else {
+                        onSuccess(data.username);
+                    }
+                } catch {
+                    setError('تعذر الاتصال بالخادم.');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-900/20 via-bgDark to-bgDark">
+                    <div className="w-full max-w-md bg-panelDark border border-borderDark rounded-2xl p-8 shadow-2xl">
+                        <div className="flex flex-col items-center mb-8">
+                            <div className="w-14 h-14 rounded-2xl bg-brandYellow/10 border border-brandGold/40 flex items-center justify-center text-brandYellow text-2xl mb-3">
+                                <i className="fas fa-shield-halved"></i>
+                            </div>
+                            <h1 className="text-2xl font-black text-white">Darja Voic</h1>
+                            <p className="text-sm text-zinc-400 mt-1">بوابة الإدارة ولوحة التحكم</p>
+                        </div>
+
+                        {error && (
+                            <div className="mb-5 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold flex items-center gap-2">
+                                <i className="fas fa-circle-exclamation"></i>
+                                <span>{error}</span>
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-zinc-300 mb-1.5">اسم المستخدم</label>
+                                <div className="relative">
+                                    <i className="fas fa-user absolute right-3.5 top-3.5 text-zinc-500 text-sm"></i>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={username}
+                                        onChange={(e) => setUsername(e.target.value)}
+                                        placeholder="أدخل اسم المستخدم"
+                                        className="w-full bg-bgDark border border-borderDark focus:border-brandGold rounded-xl py-3 pr-10 pl-4 text-sm text-white outline-none transition"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-zinc-300 mb-1.5">كلمة المرور</label>
+                                <div className="relative">
+                                    <i className="fas fa-lock absolute right-3.5 top-3.5 text-zinc-500 text-sm"></i>
+                                    <input
+                                        type={showPass ? 'text' : 'password'}
+                                        required
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        placeholder="••••••••••••"
+                                        className="w-full bg-bgDark border border-borderDark focus:border-brandGold rounded-xl py-3 pr-10 pl-10 text-sm text-white outline-none transition"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPass(!showPass)}
+                                        className="absolute left-3.5 top-3.5 text-zinc-500 hover:text-zinc-300 text-sm"
+                                    >
+                                        <i className={`fas ${showPass ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full py-3.5 rounded-xl bg-brandYellow hover:bg-yellow-400 text-black font-black text-sm transition shadow-lg shadow-yellow-500/10 disabled:opacity-60"
+                            >
+                                {loading ? 'جاري التحقق...' : 'دخول إلى لوحة التحكم'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        function OverviewSection({ overview }) {
+            const [chartMode, setChartMode] = useState('daily');
+            const canvasRef = useRef(null);
+            const chartInstanceRef = useRef(null);
+
+            useEffect(() => {
+                if (!overview || !canvasRef.current) return;
+                const series = overview.charts?.[chartMode] || [];
+                if (chartInstanceRef.current) {
+                    chartInstanceRef.current.destroy();
+                }
+                const ctx = canvasRef.current.getContext('2d');
+                chartInstanceRef.current = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: series.map(s => s.label),
+                        datasets: [
+                            {
+                                label: 'التوليدات الصوتية',
+                                data: series.map(s => s.generations),
+                                borderColor: '#FACC15',
+                                backgroundColor: 'rgba(250, 204, 21, 0.15)',
+                                tension: 0.35,
+                                fill: true,
+                            },
+                            {
+                                label: 'الكريديت المستهلك',
+                                data: series.map(s => s.credits),
+                                borderColor: '#38bdf8',
+                                backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                                tension: 0.35,
+                                fill: true,
+                            },
+                            {
+                                label: 'الزيارات',
+                                data: series.map(s => s.visits),
+                                borderColor: '#34d399',
+                                backgroundColor: 'rgba(52, 211, 153, 0.08)',
+                                tension: 0.35,
+                                fill: false,
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { labels: { color: '#d4d4d8', font: { family: 'Cairo' } } }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#a1a1aa' }, grid: { color: '#27272f' } },
+                            y: { beginAtZero: true, ticks: { color: '#a1a1aa' }, grid: { color: '#27272f' } }
+                        }
+                    }
+                });
+                return () => {
+                    if (chartInstanceRef.current) chartInstanceRef.current.destroy();
+                };
+            }, [overview, chartMode]);
+
+            if (!overview) {
+                return <div className="text-center py-20 text-zinc-400">جاري تحميل الإحصائيات...</div>;
+            }
+
+            const { usersStats, visitsStats, creditsStats, audioStats, subscriptionsStats, topVoices, topDialects, recentOperations, alerts } = overview;
+
+            return (
+                <div className="space-y-6">
+                    {/* 5 KPI Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
+                        {/* 1. Total Users */}
+                        <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-bold text-zinc-400">إجمالي المستخدمين</span>
+                                <span className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center"><i className="fas fa-users"></i></span>
+                            </div>
+                            <div className="text-3xl font-black text-white">{usersStats.total}</div>
+                            <div className="mt-2 flex items-center justify-between text-xs">
+                                <span className={usersStats.growthPercent >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                                    {usersStats.growthPercent >= 0 ? `+${usersStats.growthPercent}%` : `${usersStats.growthPercent}%`} نمو
+                                </span>
+                                <span className="text-zinc-400">نشط: <b className="text-emerald-400">{usersStats.active}</b> | محظور: <b className="text-red-400">{usersStats.banned}</b></span>
+                            </div>
+                        </div>
+
+                        {/* 2. Visits & Traffic */}
+                        <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-bold text-zinc-400">الزيارات والترافيك</span>
+                                <span className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i className="fas fa-chart-line"></i></span>
+                            </div>
+                            <div className="text-3xl font-black text-white">{visitsStats.monthly}</div>
+                            <div className="mt-2 text-xs text-zinc-400 space-y-0.5">
+                                <div>اليوم: <b className="text-white">{visitsStats.daily}</b> | الأسبوع: <b className="text-white">{visitsStats.weekly}</b></div>
+                                <div>زوار فريدون (30ي): <b className="text-emerald-400">{visitsStats.uniqueVisitors30d}</b></div>
+                            </div>
+                        </div>
+
+                        {/* 3. Credits Usage */}
+                        <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-bold text-zinc-400">الكريديت المستهلك والمتبقي</span>
+                                <span className="w-9 h-9 rounded-xl bg-brandYellow/10 text-brandYellow flex items-center justify-center"><i className="fas fa-coins"></i></span>
+                            </div>
+                            <div className="text-3xl font-black text-brandYellow">{creditsStats.totalConsumed} <span className="text-sm text-zinc-400 font-normal">/ {creditsStats.totalDistributed}</span></div>
+                            <div className="mt-2 text-xs text-zinc-400 space-y-0.5">
+                                <div>المتبقي: <b className="text-white">{creditsStats.totalRemaining}</b></div>
+                                <div>معدل يومي: <b className="text-brandYellow">{creditsStats.dailyConsumptionRate}</b> / يوم</div>
+                            </div>
+                        </div>
+
+                        {/* 4. Audio Generation Stats */}
+                        <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-bold text-zinc-400">التوليد الصوتي</span>
+                                <span className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center"><i className="fas fa-microphone-lines"></i></span>
+                            </div>
+                            <div className="text-3xl font-black text-white">{audioStats.totalClips}</div>
+                            <div className="mt-2 text-xs text-zinc-400 space-y-0.5">
+                                <div>المدة المنتجة: <b className="text-white">{formatDuration(audioStats.totalDurationSeconds)}</b></div>
+                                <div>نسبة النجاح: <b className="text-emerald-400">{audioStats.successRate}%</b> ({audioStats.failedCount} فشل)</div>
+                            </div>
+                        </div>
+
+                        {/* 5. Subscriptions & Expiry */}
+                        <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-bold text-zinc-400">الاشتراكات والصلاحيات</span>
+                                <span className="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center"><i className="fas fa-hourglass-half"></i></span>
+                            </div>
+                            <div className="text-3xl font-black text-white">{subscriptionsStats.activeSubscriptions}</div>
+                            <div className="mt-2 text-xs text-zinc-400 space-y-0.5">
+                                <div>منتهية: <b className="text-red-400">{subscriptionsStats.expiredSubscriptions}</b></div>
+                                <div>توشك على الانتهاء: <b className="text-amber-400">{subscriptionsStats.expiringSoonCount}</b></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Chart + Top Voices/Dialects/Sources */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="lg:col-span-2 bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                <h3 className="font-bold text-white flex items-center gap-2">
+                                    <i className="fas fa-chart-area text-brandYellow"></i>
+                                    استهلاك الكريديت والتوليدات عبر الزمن
+                                </h3>
+                                <div className="flex bg-bgDark border border-borderDark rounded-xl p-1 text-xs font-bold">
+                                    {[
+                                        { id: 'daily', label: 'يومي' },
+                                        { id: 'weekly', label: 'أسبوعي' },
+                                        { id: 'monthly', label: 'شهري' },
+                                    ].map(m => (
+                                        <button
+                                            key={m.id}
+                                            onClick={() => setChartMode(m.id)}
+                                            className={`px-3 py-1.5 rounded-lg transition ${chartMode === m.id ? 'bg-brandYellow text-black' : 'text-zinc-400 hover:text-white'}`}
+                                        >
+                                            {m.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="h-72">
+                                <canvas ref={canvasRef}></canvas>
+                            </div>
+                        </div>
+
+                        <div className="space-y-4">
+                            {/* Top Voices & Dialects */}
+                            <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                                <h3 className="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                                    <i className="fas fa-volume-high text-brandYellow"></i>
+                                    الأصوات واللهجات الأكثر استخداماً
+                                </h3>
+                                <div className="space-y-3">
+                                    <div>
+                                        <div className="text-[11px] text-zinc-400 mb-1.5 font-bold">الأصوات:</div>
+                                        {topVoices.length === 0 ? <p className="text-xs text-zinc-500">لا توجد بيانات بعد</p> : (
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {topVoices.map((v, i) => (
+                                                    <span key={i} className="px-2.5 py-1 rounded-lg bg-bgDark border border-borderDark text-xs text-zinc-200">
+                                                        {v.name} <b className="text-brandYellow">({v.count})</b>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <div className="text-[11px] text-zinc-400 mb-1.5 font-bold">اللهجات:</div>
+                                        {topDialects.length === 0 ? <p className="text-xs text-zinc-500">لا توجد بيانات بعد</p> : (
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {topDialects.map((d, i) => (
+                                                    <span key={i} className="px-2.5 py-1 rounded-lg bg-bgDark border border-borderDark text-xs text-zinc-200">
+                                                        {d.name} <b className="text-sky-400">({d.count})</b>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Top Traffic Sources & Pages */}
+                            <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                                <h3 className="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                                    <i className="fas fa-globe text-emerald-400"></i>
+                                    مصادر الزيارات والصفحات
+                                </h3>
+                                <div className="grid grid-cols-2 gap-3 text-xs">
+                                    <div>
+                                        <div className="text-zinc-400 font-bold mb-1">المصادر</div>
+                                        {visitsStats.topSources.length === 0 ? <p className="text-zinc-500">—</p> : visitsStats.topSources.map((s, i) => (
+                                            <div key={i} className="flex justify-between py-0.5 text-zinc-300">
+                                                <span className="truncate">{s.name}</span>
+                                                <b className="text-emerald-400">{s.count}</b>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div>
+                                        <div className="text-zinc-400 font-bold mb-1">الصفحات</div>
+                                        {visitsStats.topPages.length === 0 ? <p className="text-zinc-500">—</p> : visitsStats.topPages.map((p, i) => (
+                                            <div key={i} className="flex justify-between py-0.5 text-zinc-300">
+                                                <span className="truncate" dir="ltr">{p.name}</span>
+                                                <b className="text-sky-400">{p.count}</b>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Recent Operations & Alerts */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <h3 className="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                                <i className="fas fa-clock-rotate-left text-sky-400"></i>
+                                أحدث عمليات التوليد الصوتي
+                            </h3>
+                            <div className="space-y-2 max-h-72 overflow-y-auto">
+                                {recentOperations.length === 0 ? (
+                                    <p className="text-xs text-zinc-500 py-4 text-center">لا توجد عمليات بعد</p>
+                                ) : recentOperations.map((op) => (
+                                    <div key={op.id} className="flex items-center justify-between p-2.5 rounded-xl bg-bgDark border border-borderDark text-xs">
+                                        <div className="min-w-0">
+                                            <div className="font-bold text-white truncate">{op.email || op.user_id}</div>
+                                            <div className="text-zinc-400 truncate mt-0.5">{op.voice_name} • {op.char_count} حرف • {op.duration_seconds} ث</div>
+                                        </div>
+                                        <div className="text-left shrink-0 mr-2">
+                                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${op.status === 'success' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+                                                {op.status === 'success' ? 'ناجح' : 'فشل'}
+                                            </span>
+                                            <div className="text-[10px] text-zinc-500 mt-1">{formatDateTime(op.created_at)}</div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="bg-panelDark border border-borderDark rounded-2xl p-5">
+                            <h3 className="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                                <i className="fas fa-bell text-amber-400"></i>
+                                التنبيهات وسجل الأحداث المهمة
+                            </h3>
+                            <div className="space-y-2 max-h-72 overflow-y-auto">
+                                {alerts.length === 0 ? (
+                                    <p className="text-xs text-zinc-500 py-4 text-center">لا توجد تنبيهات حالياً</p>
+                                ) : alerts.map((al) => (
+                                    <div key={al.id} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-bgDark border border-borderDark text-xs">
+                                        <i className={`fas mt-0.5 ${al.type === 'ban' ? 'fa-ban text-red-400' : al.type === 'expiry' ? 'fa-hourglass-end text-orange-400' : 'fa-circle-info text-sky-400'}`}></i>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="text-zinc-200">{al.message}</div>
+                                            <div className="text-[10px] text-zinc-500 mt-0.5">{formatDateTime(al.created_at)}</div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function UserControlModal({ user, onClose, onRefresh }) {
+            const [activeTab, setActiveTab] = useState('credits');
+            const [details, setDetails] = useState(null);
+            const [busy, setBusy] = useState(false);
+            const [toast, setToast] = useState(null);
+
+            const [creditAction, setCreditAction] = useState('add');
+            const [creditAmount, setCreditAmount] = useState('10');
+            const [monthsInput, setMonthsInput] = useState(String(user.subscription?.months || 12));
+            const [banReason, setBanReason] = useState(user.ban_reason || '');
+
+            const loadDetails = async () => {
+                try {
+                    const res = await fetch(`/api/admin/users/${encodeURIComponent(user.user_id)}/details`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        setDetails(data);
+                    }
+                } catch {}
+            };
+
+            useEffect(() => {
+                loadDetails();
+            }, [user.user_id]);
+
+            const notify = (msg, ok = true) => {
+                setToast({ msg, ok });
+                setTimeout(() => setToast(null), 3500);
+            };
+
+            const callApi = async (url, payload, successMsg) => {
+                setBusy(true);
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        notify(data.detail || 'حدث خطأ', false);
+                    } else {
+                        notify(successMsg, true);
+                        await onRefresh();
+                        await loadDetails();
+                    }
+                } catch {
+                    notify('تعذر الاتصال بالخادم', false);
+                } finally {
+                    setBusy(false);
+                }
+            };
+
+            const currentUser = details?.user || user;
+            const sub = currentUser.subscription || {};
+            const remainingCredits = Math.max(0, currentUser.total_credit_tts - currentUser.used_credit_tts);
+
+            return (
+                <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-panelDark border border-borderDark rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+                        {/* Header */}
+                        <div className="p-5 border-b border-borderDark flex items-center justify-between bg-cardDark">
+                            <div>
+                                <div className="flex items-center gap-2.5">
+                                    <h3 className="text-lg font-black text-white">{currentUser.name || currentUser.email || currentUser.user_id}</h3>
+                                    <StatusBadge status={user.status} />
+                                </div>
+                                <div className="text-xs text-zinc-400 mt-0.5 font-mono">
+                                    {currentUser.email} • ID: {currentUser.user_id}
+                                </div>
+                            </div>
+                            <button onClick={onClose} className="w-9 h-9 rounded-xl bg-bgDark border border-borderDark text-zinc-400 hover:text-white flex items-center justify-center">
+                                <i className="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        {toast && (
+                            <div className={`mx-5 mt-4 p-3 rounded-xl text-xs font-bold border ${toast.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>
+                                {toast.msg}
+                            </div>
+                        )}
+
+                        {/* Tabs */}
+                        <div className="px-5 pt-4 border-b border-borderDark flex gap-2 overflow-x-auto">
+                            {[
+                                { id: 'credits', label: 'الرصيد والكريديت', icon: 'fa-coins' },
+                                { id: 'timer', label: 'عداد الصلاحية بالشهور', icon: 'fa-hourglass-half' },
+                                { id: 'ban', label: 'حالة الحساب والحظر', icon: 'fa-ban' },
+                                { id: 'logs', label: 'سجل النشاط والتفاصيل', icon: 'fa-list-check' },
+                            ].map(tab => (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 transition whitespace-nowrap flex items-center gap-2 ${activeTab === tab.id ? 'border-brandYellow text-brandYellow bg-bgDark/60' : 'border-transparent text-zinc-400 hover:text-white'}`}
+                                >
+                                    <i className={`fas ${tab.icon}`}></i>
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Body */}
+                        <div className="p-5 overflow-y-auto flex-1 space-y-5">
+                            {activeTab === 'credits' && (
+                                <div className="space-y-5">
+                                    <div className="grid grid-cols-3 gap-3">
+                                        <div className="bg-bgDark border border-borderDark rounded-xl p-4">
+                                            <div className="text-xs text-zinc-400">الرصيد المتبقي الحالي</div>
+                                            <div className="text-2xl font-black text-brandYellow mt-1">{remainingCredits}</div>
+                                        </div>
+                                        <div className="bg-bgDark border border-borderDark rounded-xl p-4">
+                                            <div className="text-xs text-zinc-400">إجمالي المستهلك</div>
+                                            <div className="text-2xl font-black text-sky-400 mt-1">{currentUser.used_credit_tts}</div>
+                                        </div>
+                                        <div className="bg-bgDark border border-borderDark rounded-xl p-4">
+                                            <div className="text-xs text-zinc-400">الحد الإجمالي للكريديت</div>
+                                            <div className="text-2xl font-black text-white mt-1">{currentUser.total_credit_tts}</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-bgDark border border-borderDark rounded-xl p-4 space-y-4">
+                                        <h4 className="text-sm font-bold text-white">تعديل الرصيد أو حد الكريديت</h4>
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            <select
+                                                value={creditAction}
+                                                onChange={(e) => setCreditAction(e.target.value)}
+                                                className="bg-panelDark border border-borderDark rounded-xl px-3 py-2.5 text-xs text-white outline-none"
+                                            >
+                                                <option value="add">إضافة رصيد (+)</option>
+                                                <option value="deduct">خصم رصيد (-)</option>
+                                                <option value="set_remaining">تعيين الرصيد المتبقي</option>
+                                                <option value="set_total">تحديد حد الكريديت الإجمالي</option>
+                                            </select>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                value={creditAmount}
+                                                onChange={(e) => setCreditAmount(e.target.value)}
+                                                className="bg-panelDark border border-borderDark rounded-xl px-3 py-2.5 text-xs text-white outline-none"
+                                                placeholder="الكمية"
+                                            />
+                                            <button
+                                                disabled={busy}
+                                                onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/credits`, { action: creditAction, amount: Number(creditAmount) }, 'تم تحديث الرصيد بنجاح')}
+                                                className="bg-brandYellow hover:bg-yellow-400 text-black font-black text-xs rounded-xl px-4 py-2.5 transition disabled:opacity-50"
+                                            >
+                                                حفظ التعديل
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'timer' && (
+                                <div className="space-y-5">
+                                    <div className="bg-bgDark border border-borderDark rounded-xl p-4">
+                                        <div className="flex items-center justify-between mb-3">
+                                            <span className="text-xs font-bold text-zinc-300">العداد التنازلي الحي للصلاحية</span>
+                                            <span className="text-xs text-zinc-400">المدة المحددة: <b className="text-white">{sub.months || 0} شهر</b></span>
+                                        </div>
+                                        <LiveCountdown
+                                            expiresAt={sub.expires_at}
+                                            paused={sub.paused}
+                                            pausedRemainingMs={sub.paused_remaining_ms}
+                                            terminated={sub.terminated}
+                                        />
+                                        <div className="mt-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300">
+                                            <i className="fas fa-triangle-exclamation ml-1"></i>
+                                            قاعدة إلزامية: بمجرد انتهاء مدة الشهور المحددة أو إنهائها يدوياً، يتوقف رصيد العميل عن العمل تلقائياً ولا يستطيع توليد أي صوت إلا بعد التجديد.
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-bgDark border border-borderDark rounded-xl p-4 space-y-4">
+                                        <h4 className="text-sm font-bold text-white">تعيين أو تعديل عدد الشهور</h4>
+                                        <div className="flex gap-3">
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="120"
+                                                value={monthsInput}
+                                                onChange={(e) => setMonthsInput(e.target.value)}
+                                                placeholder="عدد الشهور (مثلاً 12)"
+                                                className="flex-1 bg-panelDark border border-borderDark rounded-xl px-3 py-2.5 text-xs text-white outline-none"
+                                            />
+                                            <button
+                                                disabled={busy}
+                                                onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/subscription`, { action: 'set_months', months: Number(monthsInput) }, 'تم تحديث مدة الصلاحية بنجاح')}
+                                                className="bg-brandYellow hover:bg-yellow-400 text-black font-black text-xs rounded-xl px-5 py-2.5 transition"
+                                            >
+                                                تفعيل / تعديل الشهور
+                                            </button>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-borderDark">
+                                            <button
+                                                disabled={busy}
+                                                onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/subscription`, { action: 'reset' }, 'تمت إعادة ضبط العداد')}
+                                                className="py-2 px-3 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/30 text-xs font-bold hover:bg-sky-500/25"
+                                            >
+                                                <i className="fas fa-rotate ml-1"></i> إعادة ضبط
+                                            </button>
+                                            {sub.paused ? (
+                                                <button
+                                                    disabled={busy}
+                                                    onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/subscription`, { action: 'resume' }, 'تم استئناف العداد')}
+                                                    className="py-2 px-3 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/25"
+                                                >
+                                                    <i className="fas fa-play ml-1"></i> استئناف
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    disabled={busy}
+                                                    onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/subscription`, { action: 'pause' }, 'تم إيقاف العداد مؤقتاً')}
+                                                    className="py-2 px-3 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30 text-xs font-bold hover:bg-amber-500/25"
+                                                >
+                                                    <i className="fas fa-pause ml-1"></i> إيقاف مؤقت
+                                                </button>
+                                            )}
+                                            <button
+                                                disabled={busy}
+                                                onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/subscription`, { action: 'terminate' }, 'تم إنهاء الصلاحية فوراً')}
+                                                className="col-span-2 py-2 px-3 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 text-xs font-bold hover:bg-red-500/25"
+                                            >
+                                                <i className="fas fa-power-off ml-1"></i> إنهاء الصلاحية فوراً
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'ban' && (
+                                <div className="space-y-4">
+                                    <div className="bg-bgDark border border-borderDark rounded-xl p-4 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <h4 className="text-sm font-bold text-white">حالة الحظر</h4>
+                                                <p className="text-xs text-zinc-400 mt-0.5">عند الحظر، يُمنع العميل من استخدام الخدمة أو التوليد فوراً.</p>
+                                            </div>
+                                            <StatusBadge status={user.status} />
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-xs text-zinc-400 mb-1.5">سبب الحظر (اختياري للمشرف)</label>
+                                            <input
+                                                type="text"
+                                                value={banReason}
+                                                onChange={(e) => setBanReason(e.target.value)}
+                                                placeholder="مثال: مخالفة شروط الاستخدام"
+                                                className="w-full bg-panelDark border border-borderDark rounded-xl px-3 py-2.5 text-xs text-white outline-none"
+                                            />
+                                        </div>
+
+                                        <div className="flex gap-3 pt-2">
+                                            {currentUser.banned ? (
+                                                <button
+                                                    disabled={busy}
+                                                    onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/ban`, { banned: false, reason: '' }, 'تم فك الحظر عن العميل')}
+                                                    className="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs transition"
+                                                >
+                                                    <i className="fas fa-unlock ml-1"></i> فك الحظر (Unban)
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    disabled={busy}
+                                                    onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/ban`, { banned: true, reason: banReason }, 'تم حظر العميل فوراً')}
+                                                    className="flex-1 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs transition"
+                                                >
+                                                    <i className="fas fa-ban ml-1"></i> حظر العميل فوراً (Ban)
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'logs' && (
+                                <div className="space-y-5">
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            disabled={busy}
+                                            onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/reset-session`, { action: 'force_logout' }, 'تم تسجيل خروج العميل من جميع الجلسات')}
+                                            className="px-4 py-2 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30 text-xs font-bold hover:bg-amber-500/25"
+                                        >
+                                            <i className="fas fa-right-from-bracket ml-1"></i> تسجيل خروج فوري من الجلسات
+                                        </button>
+                                        <button
+                                            disabled={busy}
+                                            onClick={() => callApi(`/api/admin/users/${encodeURIComponent(user.user_id)}/reset-session`, { action: 'reset_state' }, 'تمت إعادة تعيين حالة الحساب')}
+                                            className="px-4 py-2 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/30 text-xs font-bold hover:bg-sky-500/25"
+                                        >
+                                            <i className="fas fa-arrows-rotate ml-1"></i> إعادة تعيين حالة الحساب
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <h4 className="text-xs font-bold text-zinc-300 mb-2">سجل عمليات التوليد ({details?.generations?.length || 0})</h4>
+                                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                                            {!details?.generations?.length ? (
+                                                <p className="text-xs text-zinc-500">لا توجد عمليات توليد لهذا العميل.</p>
+                                            ) : details.generations.map(g => (
+                                                <div key={g.id} className="p-2.5 rounded-xl bg-bgDark border border-borderDark text-xs flex justify-between gap-3">
+                                                    <div className="min-w-0">
+                                                        <div className="text-zinc-200 truncate">{g.text_preview || '—'}</div>
+                                                        <div className="text-[11px] text-zinc-500 mt-0.5">{g.char_count} حرف • خصم {g.credits_deducted} كريديت • {g.voice_name}</div>
+                                                    </div>
+                                                    <div className="text-left shrink-0">
+                                                        <span className={g.status === 'success' ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                                                            {g.status === 'success' ? 'ناجح' : 'فشل'}
+                                                        </span>
+                                                        <div className="text-[10px] text-zinc-500">{formatDateTime(g.created_at)}</div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <h4 className="text-xs font-bold text-zinc-300 mb-2">سجل تعديلات الإدارة ({details?.audit_logs?.length || 0})</h4>
+                                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                                            {!details?.audit_logs?.length ? (
+                                                <p className="text-xs text-zinc-500">لا توجد تعديلات مسجلة.</p>
+                                            ) : details.audit_logs.map(log => (
+                                                <div key={log.id} className="p-2.5 rounded-xl bg-bgDark border border-borderDark text-xs flex justify-between gap-3">
+                                                    <div>
+                                                        <span className="font-bold text-brandYellow">{log.action}: </span>
+                                                        <span className="text-zinc-300">{log.details}</span>
+                                                    </div>
+                                                    <div className="text-[10px] text-zinc-500 shrink-0">{formatDateTime(log.timestamp)}</div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function UsersSection({ users, onRefresh }) {
+            const [search, setSearch] = useState('');
+            const [filter, setFilter] = useState('all');
+            const [sortBy, setSortBy] = useState('newest');
+            const [selectedUser, setSelectedUser] = useState(null);
+
+            const filteredUsers = useMemo(() => {
+                const q = search.trim().toLowerCase();
+                let list = users.filter(u => {
+                    if (filter === 'active' && u.status !== 'active') return false;
+                    if (filter === 'banned' && u.status !== 'banned' && u.status !== 'fraud') return false;
+                    if (filter === 'expired' && u.status !== 'expired') return false;
+                    if (!q) return true;
+                    return (
+                        (u.name || '').toLowerCase().includes(q) ||
+                        (u.email || '').toLowerCase().includes(q) ||
+                        (u.user_id || '').toLowerCase().includes(q)
+                    );
+                });
+
+                list = [...list].sort((a, b) => {
+                    if (sortBy === 'consumed') return b.used_credit_tts - a.used_credit_tts;
+                    if (sortBy === 'remaining') return b.effective_remaining_credits - a.effective_remaining_credits;
+                    if (sortBy === 'name') return (a.name || a.email).localeCompare(b.name || b.email);
+                    return Date.parse(b.created_at) - Date.parse(a.created_at);
+                });
+
+                return list;
+            }, [users, search, filter, sortBy]);
+
+            useEffect(() => {
+                if (selectedUser) {
+                    const updated = users.find(u => u.user_id === selectedUser.user_id);
+                    if (updated) setSelectedUser(updated);
+                }
+            }, [users]);
+
+            return (
+                <div className="space-y-4">
+                    {/* Controls Bar */}
+                    <div className="bg-panelDark border border-borderDark rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="relative flex-1 min-w-[220px]">
+                            <i className="fas fa-search absolute right-3.5 top-3 text-zinc-500 text-xs"></i>
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="بحث سريع بالاسم، البريد، أو المعرف..."
+                                className="w-full bg-bgDark border border-borderDark focus:border-brandGold rounded-xl py-2.5 pr-9 pl-3 text-xs text-white outline-none"
+                            />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex bg-bgDark border border-borderDark rounded-xl p-1 text-xs font-bold">
+                                {[
+                                    { id: 'all', label: 'الكل' },
+                                    { id: 'active', label: 'النشطون' },
+                                    { id: 'banned', label: 'المحظورون' },
+                                    { id: 'expired', label: 'المنتهية صلاحيتهم' },
+                                ].map(f => (
+                                    <button
+                                        key={f.id}
+                                        onClick={() => setFilter(f.id)}
+                                        className={`px-3 py-1.5 rounded-lg transition ${filter === f.id ? 'bg-brandYellow text-black' : 'text-zinc-400 hover:text-white'}`}
+                                    >
+                                        {f.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <select
+                                value={sortBy}
+                                onChange={(e) => setSortBy(e.target.value)}
+                                className="bg-bgDark border border-borderDark rounded-xl px-3 py-2 text-xs text-zinc-200 outline-none"
+                            >
+                                <option value="newest">الأحدث تسجيلاً</option>
+                                <option value="consumed">الأكثر استهلاكاً</option>
+                                <option value="remaining">الأعلى رصيداً</option>
+                                <option value="name">الاسم (أ-ي)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Users Table */}
+                    <div className="bg-panelDark border border-borderDark rounded-2xl overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-right text-xs">
+                                <thead className="bg-cardDark text-zinc-400 border-b border-borderDark">
+                                    <tr>
+                                        <th className="py-3.5 px-4 font-bold">العميل</th>
+                                        <th className="py-3.5 px-4 font-bold">الحالة</th>
+                                        <th className="py-3.5 px-4 font-bold">الرصيد (المتبقي / الإجمالي)</th>
+                                        <th className="py-3.5 px-4 font-bold">العداد التنازلي للصلاحية</th>
+                                        <th className="py-3.5 px-4 font-bold">آخر نشاط</th>
+                                        <th className="py-3.5 px-4 font-bold text-left">إدارة</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-borderDark">
+                                    {filteredUsers.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="6" className="py-12 text-center text-zinc-500">
+                                                لا يوجد عملاء مطابقون للبحث الحالي.
+                                            </td>
+                                        </tr>
+                                    ) : filteredUsers.map(u => (
+                                        <tr key={u.user_id} className="hover:bg-cardDark/60 transition">
+                                            <td className="py-3.5 px-4">
+                                                <div className="font-bold text-white text-sm">{u.name || 'مستخدم'}</div>
+                                                <div className="text-zinc-400 text-[11px]">{u.email || u.user_id}</div>
+                                            </td>
+                                            <td className="py-3.5 px-4">
+                                                <StatusBadge status={u.status} />
+                                            </td>
+                                            <td className="py-3.5 px-4 font-mono">
+                                                <span className={`font-black text-sm ${u.effective_remaining_credits > 0 ? 'text-brandYellow' : 'text-red-400'}`}>
+                                                    {u.effective_remaining_credits}
+                                                </span>
+                                                <span className="text-zinc-500"> / {u.total_credit_tts}</span>
+                                                <div className="text-[10px] text-zinc-500">مستهلك: {u.used_credit_tts}</div>
+                                            </td>
+                                            <td className="py-3.5 px-4">
+                                                <LiveCountdown
+                                                    compact
+                                                    expiresAt={u.subscription?.expires_at}
+                                                    paused={u.subscription?.paused}
+                                                    pausedRemainingMs={u.subscription?.paused_remaining_ms}
+                                                    terminated={u.subscription?.terminated}
+                                                />
+                                            </td>
+                                            <td className="py-3.5 px-4 text-zinc-400 text-[11px]">
+                                                {formatDateTime(u.last_active_at)}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-left">
+                                                <button
+                                                    onClick={() => setSelectedUser(u)}
+                                                    title="خيارات التحكم بالعميل"
+                                                    className="w-9 h-9 rounded-xl bg-bgDark border border-borderDark hover:border-brandGold text-zinc-300 hover:text-brandYellow inline-flex items-center justify-center transition"
+                                                >
+                                                    <i className="fas fa-ellipsis-vertical"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {selectedUser && (
+                        <UserControlModal
+                            user={selectedUser}
+                            onClose={() => setSelectedUser(null)}
+                            onRefresh={onRefresh}
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        function DashboardApp() {
+            const [checkingAuth, setCheckingAuth] = useState(true);
+            const [adminUser, setAdminUser] = useState(null);
+            const [section, setSection] = useState('overview');
+            const [overview, setOverview] = useState(null);
+            const [users, setUsers] = useState([]);
+            const [refreshing, setRefreshing] = useState(false);
+
+            const checkSession = async () => {
+                try {
+                    const res = await fetch('/api/admin/me');
+                    if (res.ok) {
+                        const data = await res.json();
+                        setAdminUser(data.username);
+                    }
+                } catch {} finally {
+                    setCheckingAuth(false);
+                }
+            };
+
+            const loadData = async () => {
+                setRefreshing(true);
+                try {
+                    const [ovRes, usRes] = await Promise.all([
+                        fetch('/api/admin/overview'),
+                        fetch('/api/admin/users'),
+                    ]);
+                    if (ovRes.status === 401 || usRes.status === 401) {
+                        setAdminUser(null);
+                        return;
+                    }
+                    if (ovRes.ok) setOverview(await ovRes.json());
+                    if (usRes.ok) {
+                        const d = await usRes.json();
+                        setUsers(d.users || []);
+                    }
+                } catch {} finally {
+                    setRefreshing(false);
+                }
+            };
+
+            useEffect(() => {
+                checkSession();
+            }, []);
+
+            useEffect(() => {
+                if (adminUser) {
+                    loadData();
+                    const interval = setInterval(loadData, 30000);
+                    return () => clearInterval(interval);
+                }
+            }, [adminUser]);
+
+            const handleLogout = async () => {
+                await fetch('/api/admin/logout', { method: 'POST' });
+                setAdminUser(null);
+            };
+
+            if (checkingAuth) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center text-zinc-400">
+                        <i className="fas fa-spinner fa-spin text-2xl text-brandYellow"></i>
+                    </div>
+                );
+            }
+
+            if (!adminUser) {
+                return <LoginScreen onSuccess={(username) => setAdminUser(username)} />;
+            }
+
+            return (
+                <div className="min-h-screen flex flex-col">
+                    {/* Top Navigation */}
+                    <header className="bg-panelDark border-b border-borderDark sticky top-0 z-30">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-brandYellow/10 border border-brandGold/40 flex items-center justify-center text-brandYellow">
+                                    <i className="fas fa-waveform-lines"></i>
+                                </div>
+                                <div>
+                                    <h1 className="font-black text-white text-base leading-tight">Darja Voic Admin</h1>
+                                    <div className="text-[11px] text-zinc-400">مرحباً، {adminUser}</div>
+                                </div>
+                            </div>
+
+                            <nav className="flex items-center gap-1.5 bg-bgDark border border-borderDark rounded-xl p-1">
+                                <button
+                                    onClick={() => setSection('overview')}
+                                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${section === 'overview' ? 'bg-brandYellow text-black' : 'text-zinc-400 hover:text-white'}`}
+                                >
+                                    <i className="fas fa-chart-pie"></i>
+                                    الإحصائيات العامة
+                                </button>
+                                <button
+                                    onClick={() => setSection('users')}
+                                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${section === 'users' ? 'bg-brandYellow text-black' : 'text-zinc-400 hover:text-white'}`}
+                                >
+                                    <i className="fas fa-users-gear"></i>
+                                    إدارة العملاء ({users.length})
+                                </button>
+                            </nav>
+
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={loadData}
+                                    disabled={refreshing}
+                                    className="px-3 py-2 rounded-xl bg-bgDark border border-borderDark hover:border-brandGold text-xs text-zinc-300 flex items-center gap-1.5"
+                                >
+                                    <i className={`fas fa-sync-alt ${refreshing ? 'fa-spin text-brandYellow' : ''}`}></i>
+                                    <span className="hidden sm:inline">تحديث</span>
+                                </button>
+                                <button
+                                    onClick={handleLogout}
+                                    className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 text-xs font-bold flex items-center gap-1.5"
+                                >
+                                    <i className="fas fa-right-from-bracket"></i>
+                                    <span className="hidden sm:inline">خروج</span>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+                        {section === 'overview' ? (
+                            <OverviewSection overview={overview} />
+                        ) : (
+                            <UsersSection users={users} onRefresh={loadData} />
+                        )}
+                    </main>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<DashboardApp />);
+    </script>
+</body>
+</html>
