@@ -90,8 +90,13 @@ async function verifyClerkToken(
     throw new AppError(503, 'Authentication is temporarily unavailable.');
   }
 
+  const token = bearerMatch[1];
+  if (token === 'null' || token === 'undefined' || token.split('.').length !== 3) {
+    throw new AppError(401, 'Invalid or Expired Clerk Token (missing_jwt).');
+  }
+
   try {
-    const verified = await verifyToken(bearerMatch[1], { secretKey: env.CLERK_SECRET_KEY.trim() });
+    const verified = await verifyToken(token, { secretKey: env.CLERK_SECRET_KEY.trim() });
     if (!verified || !verified.sub) {
       throw new AppError(401, 'Invalid Clerk Token.');
     }
@@ -107,8 +112,11 @@ async function verifyClerkToken(
     }
   } catch (err) {
     if (err instanceof AppError) throw err;
-    console.warn('Clerk verifyToken failed:', err instanceof Error ? err.message : String(err));
-    throw new AppError(401, 'Invalid or Expired Clerk Token.');
+    const reason =
+      (err && typeof err === 'object' && 'reason' in err && String((err as { reason: unknown }).reason)) ||
+      (err instanceof Error ? err.message : String(err));
+    console.warn('Clerk verifyToken failed:', reason);
+    throw new AppError(401, `Invalid or Expired Clerk Token (${reason.slice(0, 60)}).`);
   }
 }
 
