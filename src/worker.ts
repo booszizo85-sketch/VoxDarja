@@ -112,9 +112,10 @@ async function verifyClerkToken(
     }
   } catch (err) {
     if (err instanceof AppError) throw err;
-    const reason =
-      (err && typeof err === 'object' && 'reason' in err && String((err as { reason: unknown }).reason)) ||
-      (err instanceof Error ? err.message : String(err));
+    const reasonRaw =
+      (err && typeof err === 'object' && 'reason' in err && (err as { reason?: unknown }).reason) ||
+      (err instanceof Error ? err.message : err);
+    const reason = String(reasonRaw || 'unknown');
     console.warn('Clerk verifyToken failed:', reason);
     throw new AppError(401, `Invalid or Expired Clerk Token (${reason.slice(0, 60)}).`);
   }
