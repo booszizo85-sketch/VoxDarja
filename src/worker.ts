@@ -86,12 +86,12 @@ async function verifyClerkToken(
   if (!bearerMatch) {
     throw new AppError(401, 'Authentication required via Clerk (Missing Token).');
   }
-  if (!env.CLERK_SECRET_KEY) {
+  if (!env.CLERK_SECRET_KEY || !env.CLERK_SECRET_KEY.trim()) {
     throw new AppError(503, 'Authentication is temporarily unavailable.');
   }
 
   try {
-    const verified = await verifyToken(bearerMatch[1], { secretKey: env.CLERK_SECRET_KEY });
+    const verified = await verifyToken(bearerMatch[1], { secretKey: env.CLERK_SECRET_KEY.trim() });
     if (!verified || !verified.sub) {
       throw new AppError(401, 'Invalid Clerk Token.');
     }
@@ -107,6 +107,7 @@ async function verifyClerkToken(
     }
   } catch (err) {
     if (err instanceof AppError) throw err;
+    console.warn('Clerk verifyToken failed:', err instanceof Error ? err.message : String(err));
     throw new AppError(401, 'Invalid or Expired Clerk Token.');
   }
 }
@@ -244,8 +245,10 @@ async function routeRequest(
 
   // Dashboard HTML route
   if (method === 'GET' && (path === '/dashboard' || path === '/dashboard/')) {
-    const dashUrl = new URL('/dashboard.html', url.origin);
-    const assetRes = await env.ASSETS.fetch(new Request(dashUrl.toString(), request));
+    let assetRes = await env.ASSETS.fetch(new Request(new URL('/dashboard', url.origin).toString(), request));
+    if (!assetRes.ok) {
+      assetRes = await env.ASSETS.fetch(new Request(new URL('/dashboard.html', url.origin).toString(), request));
+    }
     if (!assetRes.ok) {
       throw new AppError(404, 'Dashboard not found.');
     }
